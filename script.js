@@ -1,15 +1,15 @@
 {
 const R=[12,12,12,12];
 const P=[
-{id:'pecs',t:'Pecs & triceps',d:'Lun · ven',ex:[
+{id:'pecs',t:'Pecs & triceps',ex:[
 ['pdc','Développé couché barre / haltères',[15,12,10,10]],['pdi','Développé incliné haltères / barre',[15,12,10,10]],['pec','Écarté poulie vis-à-vis basse',[15,12,10,10]],
 ['tph','Extension triceps poulie haute',R,1],['thb','Extension triceps haltères / barre',R,1],['tdi','Dips',R,1],['tbf','Barre au front',R,1]]},
-{id:'epaules',t:'Épaules',d:'Mardi',ex:[
+{id:'epaules',t:'Épaules',ex:[
 ['eel','Élévations latérales haltères',R,1],['edm','Développé militaire haltères',R],['edp','Développé militaire poulie',R,1],['eef','Élévations frontales haltères',R,1]]},
-{id:'dos',t:'Dos & biceps',d:'Mercredi',ex:[
+{id:'dos',t:'Dos & biceps',ex:[
 ['drm','Rowing machine',R,1],['dtv','Tirage vertical poulie',R,1],['dth','Tirage horizontal',R,1],['dtr','Tractions',[8,8,8,8]],['dsl','Soulevé de terre',R,1],
 ['bcc','Curl barre à la poulie',R,1],['bsd','Curl haltères assis',R,1],['brb','Curl inversé barre',R,1],['bid','Curl incliné haltères',R,1]]},
-{id:'jambes',t:'Jambes',d:'Samedi',ex:[
+{id:'jambes',t:'Jambes',ex:[
 ['jsq','Back squat',R,1],['jle','Leg extension',R,1],['jfb','Fente bulgare haltères',R,1],['jpr','Presse à cuisses',R,1],['jlc','Leg curl assis / allongé',R,1],
 ['jsr','Soulevé de terre roumain haltères',R,1],['jmo','Extension mollets debout',R,1],['jht','Hip thrust',R,1],['jab','Abducteurs',R,1],['jad','Adducteurs',R,1]]}];
 const EX={};P.forEach(p=>p.ex.forEach(e=>EX[e[0]]={n:e[1],t:e[2],ds:!!e[3],day:p.id}));
@@ -29,7 +29,7 @@ function setsOf(id,k){const s=S[id];return s&&s.sets&&s.sets[k]||[]}
 function hist(k,before){return Object.values(S).filter(s=>s&&s.sets&&s.sets[k]&&s.sets[k].some(filled)&&(!before||s.date<before)).sort((a,b)=>a.date<b.date?-1:1)}
 function sum(a){return a.filter(filled).map(x=>esc(x.k)+'×'+esc(x.r)).join(' · ')}
 
-function rDays(){$('#days').innerHTML=P.map(p=>`<button data-d="${p.id}" aria-pressed="${p.id===cur.day}">${p.t}<small>${p.d}</small></button>`).join('')}
+function rDays(){$('#days').innerHTML=P.map(p=>`<button data-d="${p.id}" aria-pressed="${p.id===cur.day}">${p.t}</button>`).join('')}
 function row(k,i,lab,tgt,v,pv,ds){
   return `<div class="row${filled(v)?' done':''}${ds?' ds':''}"><span class="lb">${lab}<small>${tgt}</small></span>
   <label><input inputmode="decimal" data-k="${k}" data-i="${i}" data-f="k" value="${esc(v.k)}" placeholder="${esc(pv.k??'')}" aria-label="${lab} charge en kg"><i>kg</i></label>
@@ -70,29 +70,65 @@ $('#vS').addEventListener('click',()=>view('s'));$('#vP').addEventListener('clic
 $('#exSel').innerHTML=P.map(p=>`<optgroup label="${p.t}">${p.ex.map(e=>`<option value="${e[0]}">${e[1]}</option>`).join('')}</optgroup>`).join('');
 $('#exSel').addEventListener('change',e=>{cur.ex=e.target.value;ls('cm_ex',cur.ex);rProg()});
 let pts=[];
+const GC={pecs:'#e2332a',epaules:'#ff9f1c',dos:'#2d6cdf',jambes:'#12a39a'};
+const MO=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const ymd=t=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+const dOf=s=>new Date(s+'T12:00:00');
+const wkOf=s=>{const t=dOf(s);t.setDate(t.getDate()-((t.getDay()+6)%7));return ymd(t)};
+const volOf=s=>Object.values(s.sets).reduce((v,a)=>v+a.filter(filled).reduce((w,x)=>w+(num(x.k)||0)*(num(x.r)||0),0),0);
+const fmtV=v=>v>=1000?(Math.round(v/100)/10).toLocaleString('fr-FR')+' t':Math.round(v)+' kg';
+const pl=(n,w)=>n+' '+w+(n>1?'s':'');
+function rOverview(){
+  const ss=Object.values(S).filter(s=>s&&s.sets&&Object.values(s.sets).some(a=>a.some(filled)));
+  const byW={};ss.forEach(s=>{const w=wkOf(s.date);(byW[w]=byW[w]||[]).push(s)});
+  const now=wkOf(today()),t=dOf(now);let streak=0;if(!byW[now])t.setDate(t.getDate()-7);
+  while(byW[ymd(t)]){streak++;t.setDate(t.getDate()-7)}
+  const cw=byW[now]||[],vW=cw.reduce((v,s)=>v+volOf(s),0),on=new Set(cw.map(s=>(dOf(s.date).getDay()+6)%7)),ti=(new Date().getDay()+6)%7;
+  const dots=`<div class="wd" aria-label="Jours entraînés cette semaine">${['L','M','M','J','V','S','D'].map((d,i)=>`<span class="${on.has(i)?'on':''}${i===ti?' td':''}">${d}</span>`).join('')}</div>`;
+  $('#hero').innerHTML=ss.length?`<div class="hz"><div><div class="big">${ss.length}</div><span>${ss.length>1?'séances notées':'séance notée'}</span></div>
+    <div><div class="big">${streak}</div><span>${streak>1?'semaines d’affilée':'semaine d’affilée'}</span></div>
+    <div><div class="big">${fmtV(vW)}</div><span>soulevés cette semaine</span></div></div>${dots}`
+    :`<h2>Ta première séance t’attend</h2><p>Note tes séries dans l’onglet Séance, ta progression s’affichera ici.</p>${dots}`;
+  const ws=[];for(let i=7;i>=0;i--){const d=dOf(now);d.setDate(d.getDate()-7*i);ws.push(ymd(d))}
+  const mx=Math.max(3,...ws.map(w=>(byW[w]||[]).length));
+  $('#wk').innerHTML=ws.map((w,i)=>{const n=(byW[w]||[]).length,d=dOf(w);
+    return `<div class="${w===now?'now':''}"><em>${n||''}</em><b class="${n?'':'z'}" style="height:${n?Math.round(n/mx*100):4}%"></b><i>${i%2||w===now?(w===now?'Cette sem.':d.getDate()+' '+MO[d.getMonth()]):''}</i></div>`}).join('');
+  const cnt={};ss.forEach(s=>cnt[s.day]=(cnt[s.day]||0)+1);const gm=Math.max(1,...Object.values(cnt));
+  $('#grp').innerHTML=P.map(p=>{const n=cnt[p.id]||0;return `<div><span>${p.t}</span><span class="tr"><b style="width:${n/gm*100}%;background:${GC[p.id]}"></b></span><span class="n">${n}</span></div>`}).join('');
+}
 function rProg(){
+  rOverview();
   if(!EX[cur.ex])cur.ex='dtv';$('#exSel').value=cur.ex;const k=cur.ex;
   pts=hist(k).map(s=>{const a=s.sets[k].filter(filled);let best=a[0],mx=-1,vol=0;a.forEach(x=>{const kg=num(x.k)||0,r=num(x.r)||0;vol+=kg*r;if(kg>mx||(kg===mx&&r>(num(best.r)||0))){mx=kg;best=x}});return{date:s.date,mx,best,vol}});
-  if(!pts.length){$('#kp').innerHTML='';$('#tb').innerHTML='';$('#fig').innerHTML='<div class="empty">Pas encore de séance notée pour cet exercice.<br>Remplis tes séries dans l’onglet Séance.</div>';return}
+  if(!pts.length){$('#kp').innerHTML='';$('#tb').innerHTML='';$('#fig').innerHTML='<div class="empty"><b>Rien encore ici</b>Remplis tes séries pour cet exercice dans l’onglet Séance.</div>';return}
   if(!$('#ch')){$('#fig').innerHTML='<svg id="ch" role="img" aria-label="Charge maximale par séance"></svg>';ro.observe($('#ch'))}
-  const top=Math.max(...pts.map(p=>p.mx)),d=pts[pts.length-1].mx-pts[0].mx;
-  $('#kp').innerHTML=`<div><div class="num">${esc(top)} kg</div><span>Record</span></div>
-  <div><div class="num ${d>0?'up':''}">${d>0?'+':''}${esc(Math.round(d*10)/10)} kg</div><span>Depuis le ${fd(pts[0].date)}</span></div>
-  <div><div class="num">${pts.length}</div><span>Séance${pts.length>1?'s':''}</span></div>`;
+  const top=Math.max(...pts.map(p=>p.mx)),d=Math.round((pts[pts.length-1].mx-pts[0].mx)*10)/10;
+  $('#kp').innerHTML=`<div class="k1"><div class="num">${esc(top)} kg</div><span>Record</span></div>
+  <div class="${d>0?'k2':''}"><div class="num">${d>0?'+':''}${esc(d)} kg</div><span>Depuis le ${fd(pts[0].date)}</span></div>
+  <div><div class="num">${pts.length}</div><span>${pts.length>1?'Séances':'Séance'}</span></div>`;
   let rec=-1;const isPR=pts.map(p=>{const r=p.mx>rec;if(r)rec=p.mx;return r});
-  $('#tb').innerHTML=pts.map((p,i)=>`<tr><td>${fd(p.date)}</td><td>${esc(p.best.k)} kg × ${esc(p.best.r)}${isPR[i]&&i>0?'<span class="pr">record</span>':''}</td><td class="n">${Math.round(p.vol).toLocaleString('fr-FR')} kg</td></tr>`).reverse().join('');
+  $('#tb').innerHTML=pts.map((p,i)=>{const dt=dOf(p.date);return `<div><span class="dd"><b>${dt.getDate()}</b><small>${MO[dt.getMonth()]}</small></span>
+    <span class="bs">${esc(p.best.k)} kg × ${esc(p.best.r)}${isPR[i]&&i>0?'<span class="pr">Record</span>':''}<small>Meilleure série</small></span>
+    <span class="v">${fmtV(p.vol)}</span></div>`}).reverse().join('');
   draw();
 }
 function draw(){const s=$('#ch');if(!s||!pts.length||cur.view!=='p')return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
-  const pl=W<520?34:44,pr=18,pt=24,pb=30,v=pts.map(p=>p.mx),lo=Math.min(...v),hi=Math.max(...v),pad=Math.max(2,(hi-lo)*.15),y0=Math.max(0,lo-pad),y1=hi+pad;
+  const pl=W<520?36:46,pr=26,pt=46,pb=34,v=pts.map(p=>p.mx),lo=Math.min(...v),hi=Math.max(...v),pad=Math.max(2,(hi-lo)*.2),y0=Math.max(0,lo-pad),y1=hi+pad;
   const X=i=>pts.length===1?(pl+W-pr)/2:pl+i*(W-pl-pr)/(pts.length-1),Y=x=>pt+(1-(x-y0)/(y1-y0))*(H-pt-pb);
+  const P2=pts.map((p,i)=>[X(i),Y(p.mx)]);
+  let path='M'+P2[0][0].toFixed(1)+' '+P2[0][1].toFixed(1);
+  for(let i=0;i<P2.length-1;i++){const a=P2[i-1]||P2[i],b=P2[i],c=P2[i+1],e=P2[i+2]||c;
+    path+=` C${(b[0]+(c[0]-a[0])/6).toFixed(1)} ${(b[1]+(c[1]-a[1])/6).toFixed(1)} ${(c[0]-(e[0]-b[0])/6).toFixed(1)} ${(c[1]-(e[1]-b[1])/6).toFixed(1)} ${c[0].toFixed(1)} ${c[1].toFixed(1)}`}
   const ticks=[y0,(y0+y1)/2,y1].map(t=>Math.round(t));
-  let g=ticks.map(t=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${pl-6}" y="${Y(t)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${t}</text>`).join('');
-  const path=pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p.mx).toFixed(1)).join(' ');
+  let g=`<defs><linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--red)" stop-opacity=".35"/><stop offset="1" stop-color="var(--red)" stop-opacity="0"/></linearGradient>
+  <linearGradient id="gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff7a45"/><stop offset="1" stop-color="var(--red)"/></linearGradient></defs>`;
+  g+=ticks.map(t=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" stroke-dasharray="3 5"/><text x="${pl-8}" y="${Y(t)+4}" text-anchor="end" font-size="13" fill="var(--mut)">${t}</text>`).join('');
+  if(P2.length>1)g+=`<path d="${path} L${P2[P2.length-1][0]} ${H-pb} L${P2[0][0]} ${H-pb}Z" fill="url(#gf)"/><path d="${path}" fill="none" stroke="url(#gl)" stroke-width="4" stroke-linecap="round"/>`;
   const step=Math.ceil(pts.length/(W<520?4:7));
-  g+=`<path d="${path} L${X(pts.length-1)} ${H-pb} L${X(0)} ${H-pb}Z" fill="var(--red)" opacity=".1"/><path d="${path}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/>`;
-  g+=pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.mx)}" r="4.5" fill="var(--bg)" stroke="var(--red)" stroke-width="2.5"/>`+((i%step===0||i===pts.length-1)?`<text x="${X(i)}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--mut)">${fd(p.date)}</text>`:'')).join('');
-  g+=`<text x="${pl}" y="15" font-size="12" fill="var(--mut)">Charge max (kg)</text>`;
+  g+=pts.map((p,i)=>`<circle cx="${P2[i][0]}" cy="${P2[i][1]}" r="${i===pts.length-1?7:4.5}" fill="${i===pts.length-1?'var(--red)':'var(--card)'}" stroke="var(--red)" stroke-width="3"/>`+((i%step===0||i===pts.length-1)?`<text x="${P2[i][0]}" y="${H-10}" text-anchor="middle" font-size="13" fill="var(--mut)">${fd(p.date)}</text>`:'')).join('');
+  const L=P2[P2.length-1],lab=esc(pts[pts.length-1].mx)+' kg',bw=lab.length*8+20,bx=Math.min(W-bw-6,Math.max(6,L[0]-bw/2)),by=Math.max(4,L[1]-44);
+  g+=`<rect x="${bx}" y="${by}" width="${bw}" height="28" rx="14" fill="var(--ink)"/><text x="${bx+bw/2}" y="${by+19}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--bg)">${lab}</text>`;
+  g+=`<text x="16" y="24" font-size="13" fill="var(--mut)">Charge max par séance (kg)</text>`;
   s.innerHTML=g}
 const ro=new ResizeObserver(draw);ro.observe($('#ch'));
 

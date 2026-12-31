@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Carnet de muscu</title>
+<meta name="claude:search" content="Carnet de musculation pour noter ses séries, charges et répétitions séance par séance. Un onglet Progression montre les séances de la semaine, la régularité, la répartition par groupe musculaire et la courbe de charge de chaque exercice. Style application de suivi sportif, rouge et blanc.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Carnet muscu">
@@ -32,10 +33,16 @@
 </main>
 
 <section id="pP" class="wrap pg" hidden>
+  <div class="hero" id="hero"></div>
+  <h2 class="sh">Ta régularité <small>séances par semaine</small></h2>
+  <div class="card"><div class="wk" id="wk"></div></div>
+  <h2 class="sh">Répartition <small>par groupe musculaire</small></h2>
+  <div class="card grp" id="grp"></div>
+  <h2 class="sh">Par exercice</h2>
   <select id="exSel" aria-label="Exercice"></select>
   <div class="kp" id="kp"></div>
   <div class="fig" id="fig"><svg id="ch" role="img" aria-label="Charge maximale par séance"></svg></div>
-  <table><thead><tr><th>Date</th><th>Meilleure série</th><th class="n">Volume</th></tr></thead><tbody id="tb"></tbody></table>
+  <div class="hl" id="tb"></div>
 </section>
 
 <script src="script.js"></script>
